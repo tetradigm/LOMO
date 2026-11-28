@@ -1,0 +1,454 @@
+[Mod]
+name = "LoM - Equipment & Instrument Crafting Suite"
+exe = "Legend of Mana.exe"
+enabled = true
+
+[Vars]
+$CraftName = "Custom Weapon"
+$CraftCat = 0
+$CraftSubWpn = 1
+$CraftSubArm = 0
+$CraftSubInst = 0
+$CraftMat = 0
+$CraftAp = 50
+$CraftPlunge0 = 0x1D
+$CraftPlunge1 = 0x1E
+$CraftPlunge2 = 0x1F
+$CraftProf0 = 3
+$CraftProf1 = 3
+$CraftProf2 = 3
+$CraftProf3 = 0
+$CraftDef0 = 20
+$CraftDef1 = 20
+$CraftDef2 = 20
+$CraftDef3 = 20
+$CraftImm0 = 0
+$CraftImm1 = 0
+$CraftImm2 = 0
+$CraftImm3 = 0
+$CraftImm4 = 0
+$CraftImm5 = 0
+$CraftImm6 = 0
+$CraftImm7 = 0
+$CraftArmSpec = 0
+$CraftInstSpirit = 0
+$CraftInstOrbit = 0
+$CraftInstPow = 30
+$CraftEl0 = 0
+$CraftEl1 = 0
+$CraftEl2 = 0
+$CraftEl3 = 0
+$CraftEl4 = 0
+$CraftEl5 = 0
+$CraftEl6 = 0
+$CraftEl7 = 0
+$CraftSt0 = 4
+$CraftSt1 = 4
+$CraftSt2 = 4
+$CraftSt3 = 4
+$CraftSt4 = 4
+$CraftSt5 = 4
+$CraftSt6 = 4
+$CraftSt7 = 4
+$CraftCard0 = -1
+$CraftCard1 = -1
+$CraftCard2 = -1
+$CraftCard3 = -1
+$CraftPrice = 50
+$CraftTargetBag = 0
+$CraftTargetEq = 0
+$CraftBackupReady = 0
+$CraftStatus = "Ready to craft."
+
+[UI]
+tab = "Crafting"
+widgets = {
+    header("Item Core Definition")
+    input_text("Item Name", var=$CraftName, max_len=48)
+    combo("Category", var=$CraftCat, options="0:Weapon,1:Armor,2:Instrument")
+    combo("Weapon Type", var=$CraftSubWpn, options="0:Knife,1:Sword,2:Axe,3:2H Sword,4:2H Axe,5:Hammer,6:Spear,7:Staff,8:Glove,9:Flail,10:Bow", if=$CraftCat == 0)
+    combo("Armor Type", var=$CraftSubArm, options="0:Shield,1:Helm,2:Hat,3:Hauberk,4:Robe,5:Gauntlet,6:Ring,7:Boots,8:Shoes,9:Armor,10:Mantle,11:Pendant", if=$CraftCat == 1)
+    combo("Instrument Type", var=$CraftSubInst, options="0:Harp,1:Marimba,2:Flute,3:Drum", if=$CraftCat == 2)
+    slider_int("Material ID (0..63)", var=$CraftMat, min=0, max=63)
+    label("Material: {pick($CraftMat, 'MenosBronze', 'ForsenaIron', 'GranzSteel', 'LorantSilver', 'WendelSilver', 'VizelGold', 'IshePlatinum', 'LorimarIron', 'AltenaAlloy', 'MaiaLead', 'Orihalcon', 'Orihalcon (Pad 11)', 'Orihalcon (Pad 12)', 'Orihalcon (Pad 13)', 'Orihalcon (Pad 14)', 'Orihalcon (Pad 15)', 'OakWood', 'HollyWood', 'BaobabWood', 'EbonyWood', 'MapleWood', 'DiorWood', 'AshWood', 'FossilWood', 'Marble', 'Obsidian', 'PedanStone', 'GaeussTears', 'AnimalHide', 'GatorSkin', 'CentaurHide', 'DragonSkin', 'FishScales', 'LizardScales', 'SnakeScales', 'DragonScales', 'AnimalBone', 'Ivory', 'CursedBone', 'Fossil', 'ToppleCotton', 'SultansSilk', 'JuddHemp', 'AltenaFelt', 'JacobiniRock', 'HalleyRock', 'AnkhRock', 'VinekRock', 'TuttleRock', 'NemesisRock', 'BiellaRock', 'SwifteRock', 'Adamantite', 'Fullmetal', 'Coral', 'TortoiseShell', 'Shell', 'Emerald (Pad 57)', 'Emerald (Pad 58)', 'Emerald (Pad 59)', 'Emerald (Pad 60)', 'Emerald', 'Pearl', 'LapisLazuli')}")
+    input_int("Price / Weight", var=$CraftPrice, min=0, max=65535, step=10)
+
+    header("Weapon Stats & Plunge Attacks", if=$CraftCat == 0)
+    input_int("Attack Power (AP)", var=$CraftAp, min=0, max=9999, step=5, if=$CraftCat == 0)
+    input_int("Plunge 1 ID", var=$CraftPlunge0, min=0, max=255, step=1, if=$CraftCat == 0)
+    input_int("Plunge 2 ID", var=$CraftPlunge1, min=0, max=255, step=1, if=$CraftCat == 0)
+    input_int("Plunge 3 ID", var=$CraftPlunge2, min=0, max=255, step=1, if=$CraftCat == 0)
+    button("Reset Default Plunges for Weapon Type", if=$CraftCat == 0, on_click={
+        baseId = clamp($CraftSubWpn, 0, 10) * 16
+        $CraftPlunge0 = baseId + 0x0D; $CraftPlunge1 = baseId + 0x0E; $CraftPlunge2 = baseId + 0x0F
+        $CraftStatus = "Reset default Plunge IDs."
+    })
+    slider_int("Sharp", var=$CraftProf0, min=0, max=32, if=$CraftCat == 0)
+    slider_int("Heavy", var=$CraftProf1, min=0, max=32, if=$CraftCat == 0)
+    slider_int("Force", var=$CraftProf2, min=0, max=32, if=$CraftCat == 0)
+    slider_int("Tech", var=$CraftProf3, min=0, max=32, if=$CraftCat == 0)
+
+    header("Armor Defense & Immunities", if=$CraftCat == 1)
+    input_int("Strike DEF", var=$CraftDef0, min=0, max=999, step=5, if=$CraftCat == 1)
+    input_int("Slash DEF", var=$CraftDef1, min=0, max=999, step=5, if=$CraftCat == 1)
+    input_int("Thrust DEF", var=$CraftDef2, min=0, max=999, step=5, if=$CraftCat == 1)
+    input_int("Magic DEF", var=$CraftDef3, min=0, max=999, step=5, if=$CraftCat == 1)
+    checkbox("Poison", var=$CraftImm0, same_line=true, if=$CraftCat == 1)
+    checkbox("Darkness", var=$CraftImm1, same_line=true, if=$CraftCat == 1)
+    checkbox("Paralysis", var=$CraftImm2, same_line=true, if=$CraftCat == 1)
+    checkbox("Confusion", var=$CraftImm3, if=$CraftCat == 1)
+    checkbox("Flameburst", var=$CraftImm4, same_line=true, if=$CraftCat == 1)
+    checkbox("Sleep", var=$CraftImm5, same_line=true, if=$CraftCat == 1)
+    checkbox("Petrification", var=$CraftImm6, same_line=true, if=$CraftCat == 1)
+    checkbox("Freeze", var=$CraftImm7, if=$CraftCat == 1)
+    input_int("Special Effect (+0x4E)", var=$CraftArmSpec, min=0, max=255, step=1, if=$CraftCat == 1)
+
+    header("Instrument Spirit, Orbit & Spell", if=$CraftCat == 2)
+    combo("Spirit", var=$CraftInstSpirit, options="0:Wisp,1:Shade,2:Dryad,3:Aura,4:Salamander,5:Gnome,6:Jinn,7:Undine", if=$CraftCat == 2)
+    combo("Orbit", var=$CraftInstOrbit, options="0:CircleLock,1:CircleFire,2:DonutLock,3:DonutFire,4:FanLock,5:FanFire,6:LineLock,7:LineFire,8:RandomLock,9:RandomFire,10:SphereLock,11:SphereFire,12:ControlLock,13:ControlFire", if=$CraftCat == 2)
+    slider_int("Magic Power", var=$CraftInstPow, min=0, max=255, if=$CraftCat == 2)
+    label("Resulting Spell: {pick($CraftInstOrbit * 8 + $CraftInstSpirit, 'Twinkle Star', 'Evil Smash', 'Wood Slicer', 'Golden Shiver', 'Fireburst', 'Boulders', 'Airblast', 'Bubble Bomb', 'Twinkle Ball', 'Infernal Wave', 'Wood Shots', 'Golden Wheel', 'Fireball', 'Mica Crush', 'Desert Wind', 'Bubble Shots', 'Twinkle Beam', 'Ravens Wing', 'Wood Spikes', 'Golden Prison', 'Sparking Flame', 'Plate o Rocks', 'Air Slicer', 'Bubble Burst', 'Celestial Storm', 'Dark Prison', 'Emerald Orb', 'Golden Hurricane', 'Firestorm', 'Minefield', 'Wind Blast', 'Water Nymph', 'Holy Saber', 'Black Stinger', 'Emerald Flare', 'Platinum Arrows', 'Blaze Cannon', 'Basalt Blast', 'Cyclone Spear', 'Water Cannon', 'Holy Slash', 'Black Wind', 'Emerald Storm', 'Platinum Flicker', 'Flame Launcher', 'Granite Shots', 'Cyclone Needle', 'Aqua Slash', 'Divine Strike', 'Dark Force', 'Roses Thorns', 'Glimmering Slash', 'Burning Needle', 'Earthquake', 'Wind Viper', 'Aqueous Spark', 'Celestial Flame', 'Diabolical Impulse', 'Strangling Vine', 'Aureate Strike', 'Infernal Flame', 'Earth Shaker', 'Tornado Blow', 'Watermill', 'Celestial Blast', 'Black Shamshir', 'Emerald Jail', 'Platinum Spear', 'Blazing Fangs', 'Rock Towers', 'Cyclone Whip', 'Floodwater', 'Blessed Spear', 'Black Mist', 'Emerald Vine', 'Platinum Needle', 'Magma Shower', 'Jasper Jolt', 'Cyclone Trap', 'Aqua Launcher', 'Holy Flare', 'Dark Nemesis', 'Rosencavalier', 'Golden Aurora', 'Flame Shackles', 'Earths Fury', 'Storm Zone', 'Splash Blade', 'Celestial Burst', 'Dark Sphere', 'Rosevine Trap', 'Golden Sphere', 'Supernova', 'Terra Hammer', 'Tornado Cross', 'Tsunami', 'Holy Thunderbolt', 'Diabolical Soul', 'Emerald Lancer', 'Platinum Meteor', 'Blazing Storm', 'Marble Lancer', 'Cyclone Flower', 'Water Cradle', 'Wisps Blaze', 'Shades Scythe', 'Dryads Cyclone', 'Auras Leister', 'Salamanders Spear', 'Gnomes Spikes', 'Jinns Dance', 'Undines Fury')}", if=$CraftCat == 2)
+
+    header("Elements (0..15) & Stat Bonuses (0=-10..15=+20)")
+    slider_int("Wisp", var=$CraftEl0, min=0, max=15, if=$CraftCat != 2)
+    slider_int("Shade", var=$CraftEl1, min=0, max=15, if=$CraftCat != 2)
+    slider_int("Dryad", var=$CraftEl2, min=0, max=15, if=$CraftCat != 2)
+    slider_int("Aura", var=$CraftEl3, min=0, max=15, if=$CraftCat != 2)
+    slider_int("Salamander", var=$CraftEl4, min=0, max=15, if=$CraftCat != 2)
+    slider_int("Gnome", var=$CraftEl5, min=0, max=15, if=$CraftCat != 2)
+    slider_int("Jinn", var=$CraftEl6, min=0, max=15, if=$CraftCat != 2)
+    slider_int("Undine", var=$CraftEl7, min=0, max=15, if=$CraftCat != 2)
+
+    slider_int("Power Bonus", var=$CraftSt0, min=0, max=15)
+    slider_int("Skill Bonus", var=$CraftSt1, min=0, max=15)
+    slider_int("Defense Bonus", var=$CraftSt2, min=0, max=15)
+    slider_int("Magic Bonus", var=$CraftSt3, min=0, max=15)
+    slider_int("HP/CON Bonus", var=$CraftSt4, min=0, max=15)
+    slider_int("Spirit Bonus", var=$CraftSt5, min=0, max=15)
+    slider_int("Charm Bonus", var=$CraftSt6, min=0, max=15)
+    slider_int("Luck Bonus", var=$CraftSt7, min=0, max=15)
+    label("Stat Deltas: PWR {pick($CraftSt0,-10,-5,-3,-1,0,1,2,3,4,5,7,9,10,12,15,20)} SKL {pick($CraftSt1,-10,-5,-3,-1,0,1,2,3,4,5,7,9,10,12,15,20)} DEF {pick($CraftSt2,-10,-5,-3,-1,0,1,2,3,4,5,7,9,10,12,15,20)} MAG {pick($CraftSt3,-10,-5,-3,-1,0,1,2,3,4,5,7,9,10,12,15,20)} HP {pick($CraftSt4,-10,-5,-3,-1,0,1,2,3,4,5,7,9,10,12,15,20)} SPR {pick($CraftSt5,-10,-5,-3,-1,0,1,2,3,4,5,7,9,10,12,15,20)} CHM {pick($CraftSt6,-10,-5,-3,-1,0,1,2,3,4,5,7,9,10,12,15,20)} LCK {pick($CraftSt7,-10,-5,-3,-1,0,1,2,3,4,5,7,9,10,12,15,20)}")
+
+    header("Mystic Cards (-1 = None, 0..68)", if=$CraftCat != 2)
+    input_int("Card 1", var=$CraftCard0, min=-1, max=68, step=1, if=$CraftCat != 2)
+    input_int("Card 2", var=$CraftCard1, min=-1, max=68, step=1, if=$CraftCat != 2)
+    input_int("Card 3", var=$CraftCard2, min=-1, max=68, step=1, if=$CraftCat != 2)
+    input_int("Card 4", var=$CraftCard3, min=-1, max=68, step=1, if=$CraftCat != 2)
+    label("Cards: [{select($CraftCard0 < 0, 'None', pick($CraftCard0, 'Yggdrasil', 'Ancient Moon', 'Mirrored World', 'Heavens Scale', 'Dying Earth', 'Ragnarok', 'Bed of Thorn', 'Volcano', 'Metropolis', 'Tower', 'Spring', 'Ruler of Sky', 'Mother of Gods', 'Sun God', 'Moon Goddess', 'Thunder God', 'Goddess of Love', 'Fertility Goddess', 'Ocean God', 'Wind God', 'Wisdom Goddess', 'Blacksmith God', 'God of War', 'Fallen Angel', 'Witch of Moon', 'Lord of Flies', 'Wings of Darkness', 'God of Destruction', 'Beast-headed God', 'Leviathan', 'Sage', 'Man of Valour', 'Wanderer', 'Sacrificed Nymph', 'Enticed Nymph', 'Nymph of the Sky', 'Nymph of Orchards', 'Nymph of Dawn', 'Spirit #1', 'Spirit #2', 'Spirit #3', 'Spirit #4', 'Spirit #5', 'Pixie #1', 'Pixie #2', 'Pixie #3', 'Pixie #4', 'Pixie #5', 'Pixie #6', 'Pixie #7', 'Phoenix', 'Unicorn', 'Wisp', 'Shade', 'Dryad', 'Aura', 'Salamander', 'Gnome', 'Jinn', 'Undine', 'Raven', 'Wolf', 'Horse', 'Sorcerer', 'Witch', 'King', 'Princess', 'Clown', 'Cleric'))}] [{select($CraftCard1 < 0, 'None', pick($CraftCard1, 'Yggdrasil', 'Ancient Moon', 'Mirrored World', 'Heavens Scale', 'Dying Earth', 'Ragnarok', 'Bed of Thorn', 'Volcano', 'Metropolis', 'Tower', 'Spring', 'Ruler of Sky', 'Mother of Gods', 'Sun God', 'Moon Goddess', 'Thunder God', 'Goddess of Love', 'Fertility Goddess', 'Ocean God', 'Wind God', 'Wisdom Goddess', 'Blacksmith God', 'God of War', 'Fallen Angel', 'Witch of Moon', 'Lord of Flies', 'Wings of Darkness', 'God of Destruction', 'Beast-headed God', 'Leviathan', 'Sage', 'Man of Valour', 'Wanderer', 'Sacrificed Nymph', 'Enticed Nymph', 'Nymph of the Sky', 'Nymph of Orchards', 'Nymph of Dawn', 'Spirit #1', 'Spirit #2', 'Spirit #3', 'Spirit #4', 'Spirit #5', 'Pixie #1', 'Pixie #2', 'Pixie #3', 'Pixie #4', 'Pixie #5', 'Pixie #6', 'Pixie #7', 'Phoenix', 'Unicorn', 'Wisp', 'Shade', 'Dryad', 'Aura', 'Salamander', 'Gnome', 'Jinn', 'Undine', 'Raven', 'Wolf', 'Horse', 'Sorcerer', 'Witch', 'King', 'Princess', 'Clown', 'Cleric'))}] [{select($CraftCard2 < 0, 'None', pick($CraftCard2, 'Yggdrasil', 'Ancient Moon', 'Mirrored World', 'Heavens Scale', 'Dying Earth', 'Ragnarok', 'Bed of Thorn', 'Volcano', 'Metropolis', 'Tower', 'Spring', 'Ruler of Sky', 'Mother of Gods', 'Sun God', 'Moon Goddess', 'Thunder God', 'Goddess of Love', 'Fertility Goddess', 'Ocean God', 'Wind God', 'Wisdom Goddess', 'Blacksmith God', 'God of War', 'Fallen Angel', 'Witch of Moon', 'Lord of Flies', 'Wings of Darkness', 'God of Destruction', 'Beast-headed God', 'Leviathan', 'Sage', 'Man of Valour', 'Wanderer', 'Sacrificed Nymph', 'Enticed Nymph', 'Nymph of the Sky', 'Nymph of Orchards', 'Nymph of Dawn', 'Spirit #1', 'Spirit #2', 'Spirit #3', 'Spirit #4', 'Spirit #5', 'Pixie #1', 'Pixie #2', 'Pixie #3', 'Pixie #4', 'Pixie #5', 'Pixie #6', 'Pixie #7', 'Phoenix', 'Unicorn', 'Wisp', 'Shade', 'Dryad', 'Aura', 'Salamander', 'Gnome', 'Jinn', 'Undine', 'Raven', 'Wolf', 'Horse', 'Sorcerer', 'Witch', 'King', 'Princess', 'Clown', 'Cleric'))}] [{select($CraftCard3 < 0, 'None', pick($CraftCard3, 'Yggdrasil', 'Ancient Moon', 'Mirrored World', 'Heavens Scale', 'Dying Earth', 'Ragnarok', 'Bed of Thorn', 'Volcano', 'Metropolis', 'Tower', 'Spring', 'Ruler of Sky', 'Mother of Gods', 'Sun God', 'Moon Goddess', 'Thunder God', 'Goddess of Love', 'Fertility Goddess', 'Ocean God', 'Wind God', 'Wisdom Goddess', 'Blacksmith God', 'God of War', 'Fallen Angel', 'Witch of Moon', 'Lord of Flies', 'Wings of Darkness', 'God of Destruction', 'Beast-headed God', 'Leviathan', 'Sage', 'Man of Valour', 'Wanderer', 'Sacrificed Nymph', 'Enticed Nymph', 'Nymph of the Sky', 'Nymph of Orchards', 'Nymph of Dawn', 'Spirit #1', 'Spirit #2', 'Spirit #3', 'Spirit #4', 'Spirit #5', 'Pixie #1', 'Pixie #2', 'Pixie #3', 'Pixie #4', 'Pixie #5', 'Pixie #6', 'Pixie #7', 'Phoenix', 'Unicorn', 'Wisp', 'Shade', 'Dryad', 'Aura', 'Salamander', 'Gnome', 'Jinn', 'Undine', 'Raven', 'Wolf', 'Horse', 'Sorcerer', 'Witch', 'King', 'Princess', 'Clown', 'Cleric'))}]", if=$CraftCat != 2)
+
+    header("Spawn, Load & Overwrite Inventory")
+    label("Load a save file in-game to inspect or write inventory slots.", if=!(is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0))
+    slider_int("Bag Slot (0..99)", var=$CraftTargetBag, min=0, max=99, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    label("Bag Slot Content: {select(u8[exe+0xD1C740+$CraftTargetBag*0x60] != 0, str(exe+0xD1C740+$CraftTargetBag*0x60, 48), '(Empty)')}", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    combo("Player Equip Slot", var=$CraftTargetEq, options="0:Weapon,1:Armor 1,2:Armor 2,3:Armor 3,4:Instrument 1,5:Instrument 2,6:Instrument 3,7:Instrument 4", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    label("Equipped Slot Content: {select(u8[exe+0xD1BD60+$CraftTargetEq*0x60] != 0, str(exe+0xD1BD60+$CraftTargetEq*0x60, 48), '(Empty)')}", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+
+    button("Spawn -> First Empty Bag Slot", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, same_line=true, on_click={
+        
+        // Encodes $Craft* vars -> 96-byte staging buffer dst
+        dst = buf(31, 512)
+        memset(dst, 0, 96)
+        write_str(dst, $CraftName, 49)
+        cat = clamp($CraftCat, 0, 2)
+        sub = select(cat == 0, clamp($CraftSubWpn, 0, 10), select(cat == 1, clamp($CraftSubArm, 0, 11), clamp($CraftSubInst, 0, 3)))
+        u8[dst + 0x35] = ((sub & 0x3F) << 2) | (cat & 3)
+        u8[dst + 0x36] = clamp($CraftMat, 0, 63)
+
+        e0 = clamp($CraftEl0, 0, 15); e1 = clamp($CraftEl1, 0, 15); e2 = clamp($CraftEl2, 0, 15); e3 = clamp($CraftEl3, 0, 15)
+        e4 = clamp($CraftEl4, 0, 15); e5 = clamp($CraftEl5, 0, 15); e6 = clamp($CraftEl6, 0, 15); e7 = clamp($CraftEl7, 0, 15)
+        sp = clamp($CraftInstSpirit, 0, 7)
+        if (cat == 2 && (e0+e1+e2+e3+e4+e5+e6+e7) == 0) {
+            if (sp == 0) { e0 = 1 } else if (sp == 1) { e1 = 1 } else if (sp == 2) { e2 = 1 } else if (sp == 3) { e3 = 1 }
+            else if (sp == 4) { e4 = 1 } else if (sp == 5) { e5 = 1 } else if (sp == 6) { e6 = 1 } else { e7 = 1 }
+        }
+        u8[dst + 0x38] = (e1 << 4) | e0; u8[dst + 0x39] = (e3 << 4) | e2
+        u8[dst + 0x3A] = (e5 << 4) | e4; u8[dst + 0x3B] = (e7 << 4) | e6
+
+        s0 = clamp($CraftSt0, 0, 15); s1 = clamp($CraftSt1, 0, 15); s2 = clamp($CraftSt2, 0, 15); s3 = clamp($CraftSt3, 0, 15)
+        s4 = clamp($CraftSt4, 0, 15); s5 = clamp($CraftSt5, 0, 15); s6 = clamp($CraftSt6, 0, 15); s7 = clamp($CraftSt7, 0, 15)
+        u8[dst + 0x3C] = (s1 << 4) | s0; u8[dst + 0x3D] = (s3 << 4) | s2
+        u8[dst + 0x3E] = (s5 << 4) | s4; u8[dst + 0x3F] = (s7 << 4) | s6
+
+        if (cat == 2) {
+            u8[dst + 0x40] = 0x60 + sp; u8[dst + 0x41] = 0xFF; u8[dst + 0x42] = 0xFF; u8[dst + 0x43] = 0xFF
+            u8[dst + 0x44] = sp; u8[dst + 0x45] = clamp($CraftInstOrbit, 0, 13); u8[dst + 0x46] = clamp($CraftInstPow, 0, 255)
+        } else {
+            c0 = select($CraftCard0 >= 69 || $CraftCard0 < 0, 0xFF, $CraftCard0)
+            c1 = select($CraftCard1 >= 69 || $CraftCard1 < 0, 0xFF, $CraftCard1)
+            c2 = select($CraftCard2 >= 69 || $CraftCard2 < 0, 0xFF, $CraftCard2)
+            c3 = select($CraftCard3 >= 69 || $CraftCard3 < 0, 0xFF, $CraftCard3)
+            u8[dst + 0x40] = c0; u8[dst + 0x41] = c1; u8[dst + 0x42] = c2; u8[dst + 0x43] = c3
+            if (cat == 0) {
+                u16[dst + 0x44] = clamp($CraftAp, 0, 9999)
+                u8[dst + 0x46] = sub * 16; u8[dst + 0x47] = sub * 16 + 0x0C
+                u8[dst + 0x48] = clamp($CraftPlunge0, 0, 255)
+                u8[dst + 0x49] = clamp($CraftPlunge1, 0, 255)
+                u8[dst + 0x4A] = clamp($CraftPlunge2, 0, 255)
+                u8[dst + 0x4B] = 0xFF
+                u8[dst + 0x50] = clamp($CraftProf0, 0, 255); u8[dst + 0x51] = clamp($CraftProf1, 0, 255)
+                u8[dst + 0x52] = clamp($CraftProf2, 0, 255); u8[dst + 0x53] = clamp($CraftProf3, 0, 255)
+            } else {
+                u16[dst + 0x44] = clamp($CraftDef0, 0, 999); u16[dst + 0x46] = clamp($CraftDef1, 0, 999)
+                u16[dst + 0x48] = clamp($CraftDef2, 0, 999); u16[dst + 0x4A] = clamp($CraftDef3, 0, 999)
+                u8[dst + 0x4C] = ($CraftImm0 != 0) | (($CraftImm1 != 0) << 1) | (($CraftImm2 != 0) << 2) | (($CraftImm3 != 0) << 3) | (($CraftImm4 != 0) << 4) | (($CraftImm5 != 0) << 5) | (($CraftImm6 != 0) << 6) | (($CraftImm7 != 0) << 7)
+                u8[dst + 0x4E] = clamp($CraftArmSpec, 0, 255)
+            }
+        }
+        u16[dst + 0x54] = clamp($CraftPrice, 0, 65535)
+    
+        bi = 0; placed = -1
+        while (bi < 100) {
+            if (u8[exe + 0xD1C740 + bi * 0x60] == 0) { placed = bi; bi = 100 } else { bi += 1 }
+        }
+        if (placed < 0) { $CraftStatus = "Bag is full!" } else {
+            memcpy(exe + 0xD1C740 + placed * 0x60, dst, 96)
+            $DropBagResync = 1
+            $CraftStatus = "Spawned '" + $CraftName + "' into Bag[" + placed + "]."
+            log("[Crafting] {$CraftStatus}")
+        }
+    })
+    button("Overwrite Bag Slot", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, same_line=true, on_click={
+        
+        // Encodes $Craft* vars -> 96-byte staging buffer dst
+        dst = buf(31, 512)
+        memset(dst, 0, 96)
+        write_str(dst, $CraftName, 49)
+        cat = clamp($CraftCat, 0, 2)
+        sub = select(cat == 0, clamp($CraftSubWpn, 0, 10), select(cat == 1, clamp($CraftSubArm, 0, 11), clamp($CraftSubInst, 0, 3)))
+        u8[dst + 0x35] = ((sub & 0x3F) << 2) | (cat & 3)
+        u8[dst + 0x36] = clamp($CraftMat, 0, 63)
+
+        e0 = clamp($CraftEl0, 0, 15); e1 = clamp($CraftEl1, 0, 15); e2 = clamp($CraftEl2, 0, 15); e3 = clamp($CraftEl3, 0, 15)
+        e4 = clamp($CraftEl4, 0, 15); e5 = clamp($CraftEl5, 0, 15); e6 = clamp($CraftEl6, 0, 15); e7 = clamp($CraftEl7, 0, 15)
+        sp = clamp($CraftInstSpirit, 0, 7)
+        if (cat == 2 && (e0+e1+e2+e3+e4+e5+e6+e7) == 0) {
+            if (sp == 0) { e0 = 1 } else if (sp == 1) { e1 = 1 } else if (sp == 2) { e2 = 1 } else if (sp == 3) { e3 = 1 }
+            else if (sp == 4) { e4 = 1 } else if (sp == 5) { e5 = 1 } else if (sp == 6) { e6 = 1 } else { e7 = 1 }
+        }
+        u8[dst + 0x38] = (e1 << 4) | e0; u8[dst + 0x39] = (e3 << 4) | e2
+        u8[dst + 0x3A] = (e5 << 4) | e4; u8[dst + 0x3B] = (e7 << 4) | e6
+
+        s0 = clamp($CraftSt0, 0, 15); s1 = clamp($CraftSt1, 0, 15); s2 = clamp($CraftSt2, 0, 15); s3 = clamp($CraftSt3, 0, 15)
+        s4 = clamp($CraftSt4, 0, 15); s5 = clamp($CraftSt5, 0, 15); s6 = clamp($CraftSt6, 0, 15); s7 = clamp($CraftSt7, 0, 15)
+        u8[dst + 0x3C] = (s1 << 4) | s0; u8[dst + 0x3D] = (s3 << 4) | s2
+        u8[dst + 0x3E] = (s5 << 4) | s4; u8[dst + 0x3F] = (s7 << 4) | s6
+
+        if (cat == 2) {
+            u8[dst + 0x40] = 0x60 + sp; u8[dst + 0x41] = 0xFF; u8[dst + 0x42] = 0xFF; u8[dst + 0x43] = 0xFF
+            u8[dst + 0x44] = sp; u8[dst + 0x45] = clamp($CraftInstOrbit, 0, 13); u8[dst + 0x46] = clamp($CraftInstPow, 0, 255)
+        } else {
+            c0 = select($CraftCard0 >= 69 || $CraftCard0 < 0, 0xFF, $CraftCard0)
+            c1 = select($CraftCard1 >= 69 || $CraftCard1 < 0, 0xFF, $CraftCard1)
+            c2 = select($CraftCard2 >= 69 || $CraftCard2 < 0, 0xFF, $CraftCard2)
+            c3 = select($CraftCard3 >= 69 || $CraftCard3 < 0, 0xFF, $CraftCard3)
+            u8[dst + 0x40] = c0; u8[dst + 0x41] = c1; u8[dst + 0x42] = c2; u8[dst + 0x43] = c3
+            if (cat == 0) {
+                u16[dst + 0x44] = clamp($CraftAp, 0, 9999)
+                u8[dst + 0x46] = sub * 16; u8[dst + 0x47] = sub * 16 + 0x0C
+                u8[dst + 0x48] = clamp($CraftPlunge0, 0, 255)
+                u8[dst + 0x49] = clamp($CraftPlunge1, 0, 255)
+                u8[dst + 0x4A] = clamp($CraftPlunge2, 0, 255)
+                u8[dst + 0x4B] = 0xFF
+                u8[dst + 0x50] = clamp($CraftProf0, 0, 255); u8[dst + 0x51] = clamp($CraftProf1, 0, 255)
+                u8[dst + 0x52] = clamp($CraftProf2, 0, 255); u8[dst + 0x53] = clamp($CraftProf3, 0, 255)
+            } else {
+                u16[dst + 0x44] = clamp($CraftDef0, 0, 999); u16[dst + 0x46] = clamp($CraftDef1, 0, 999)
+                u16[dst + 0x48] = clamp($CraftDef2, 0, 999); u16[dst + 0x4A] = clamp($CraftDef3, 0, 999)
+                u8[dst + 0x4C] = ($CraftImm0 != 0) | (($CraftImm1 != 0) << 1) | (($CraftImm2 != 0) << 2) | (($CraftImm3 != 0) << 3) | (($CraftImm4 != 0) << 4) | (($CraftImm5 != 0) << 5) | (($CraftImm6 != 0) << 6) | (($CraftImm7 != 0) << 7)
+                u8[dst + 0x4E] = clamp($CraftArmSpec, 0, 255)
+            }
+        }
+        u16[dst + 0x54] = clamp($CraftPrice, 0, 65535)
+    
+        bs = clamp($CraftTargetBag, 0, 99)
+        memcpy(exe + 0xD1C740 + bs * 0x60, dst, 96)
+        $DropBagResync = 1
+        $CraftStatus = "Wrote '" + $CraftName + "' to Bag[" + bs + "]."
+    })
+    button("Overwrite Equipped Slot", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, on_click={
+        es = clamp($CraftTargetEq, 0, 7)
+        cat = clamp($CraftCat, 0, 2)
+        if ((es == 0 && cat != 0) || (es >= 1 && es <= 3 && cat != 1) || (es >= 4 && cat != 2)) {
+            $CraftStatus = "Category mismatch for selected Equipped Slot!"
+        } else {
+            
+        // Encodes $Craft* vars -> 96-byte staging buffer dst
+        dst = buf(31, 512)
+        memset(dst, 0, 96)
+        write_str(dst, $CraftName, 49)
+        cat = clamp($CraftCat, 0, 2)
+        sub = select(cat == 0, clamp($CraftSubWpn, 0, 10), select(cat == 1, clamp($CraftSubArm, 0, 11), clamp($CraftSubInst, 0, 3)))
+        u8[dst + 0x35] = ((sub & 0x3F) << 2) | (cat & 3)
+        u8[dst + 0x36] = clamp($CraftMat, 0, 63)
+
+        e0 = clamp($CraftEl0, 0, 15); e1 = clamp($CraftEl1, 0, 15); e2 = clamp($CraftEl2, 0, 15); e3 = clamp($CraftEl3, 0, 15)
+        e4 = clamp($CraftEl4, 0, 15); e5 = clamp($CraftEl5, 0, 15); e6 = clamp($CraftEl6, 0, 15); e7 = clamp($CraftEl7, 0, 15)
+        sp = clamp($CraftInstSpirit, 0, 7)
+        if (cat == 2 && (e0+e1+e2+e3+e4+e5+e6+e7) == 0) {
+            if (sp == 0) { e0 = 1 } else if (sp == 1) { e1 = 1 } else if (sp == 2) { e2 = 1 } else if (sp == 3) { e3 = 1 }
+            else if (sp == 4) { e4 = 1 } else if (sp == 5) { e5 = 1 } else if (sp == 6) { e6 = 1 } else { e7 = 1 }
+        }
+        u8[dst + 0x38] = (e1 << 4) | e0; u8[dst + 0x39] = (e3 << 4) | e2
+        u8[dst + 0x3A] = (e5 << 4) | e4; u8[dst + 0x3B] = (e7 << 4) | e6
+
+        s0 = clamp($CraftSt0, 0, 15); s1 = clamp($CraftSt1, 0, 15); s2 = clamp($CraftSt2, 0, 15); s3 = clamp($CraftSt3, 0, 15)
+        s4 = clamp($CraftSt4, 0, 15); s5 = clamp($CraftSt5, 0, 15); s6 = clamp($CraftSt6, 0, 15); s7 = clamp($CraftSt7, 0, 15)
+        u8[dst + 0x3C] = (s1 << 4) | s0; u8[dst + 0x3D] = (s3 << 4) | s2
+        u8[dst + 0x3E] = (s5 << 4) | s4; u8[dst + 0x3F] = (s7 << 4) | s6
+
+        if (cat == 2) {
+            u8[dst + 0x40] = 0x60 + sp; u8[dst + 0x41] = 0xFF; u8[dst + 0x42] = 0xFF; u8[dst + 0x43] = 0xFF
+            u8[dst + 0x44] = sp; u8[dst + 0x45] = clamp($CraftInstOrbit, 0, 13); u8[dst + 0x46] = clamp($CraftInstPow, 0, 255)
+        } else {
+            c0 = select($CraftCard0 >= 69 || $CraftCard0 < 0, 0xFF, $CraftCard0)
+            c1 = select($CraftCard1 >= 69 || $CraftCard1 < 0, 0xFF, $CraftCard1)
+            c2 = select($CraftCard2 >= 69 || $CraftCard2 < 0, 0xFF, $CraftCard2)
+            c3 = select($CraftCard3 >= 69 || $CraftCard3 < 0, 0xFF, $CraftCard3)
+            u8[dst + 0x40] = c0; u8[dst + 0x41] = c1; u8[dst + 0x42] = c2; u8[dst + 0x43] = c3
+            if (cat == 0) {
+                u16[dst + 0x44] = clamp($CraftAp, 0, 9999)
+                u8[dst + 0x46] = sub * 16; u8[dst + 0x47] = sub * 16 + 0x0C
+                u8[dst + 0x48] = clamp($CraftPlunge0, 0, 255)
+                u8[dst + 0x49] = clamp($CraftPlunge1, 0, 255)
+                u8[dst + 0x4A] = clamp($CraftPlunge2, 0, 255)
+                u8[dst + 0x4B] = 0xFF
+                u8[dst + 0x50] = clamp($CraftProf0, 0, 255); u8[dst + 0x51] = clamp($CraftProf1, 0, 255)
+                u8[dst + 0x52] = clamp($CraftProf2, 0, 255); u8[dst + 0x53] = clamp($CraftProf3, 0, 255)
+            } else {
+                u16[dst + 0x44] = clamp($CraftDef0, 0, 999); u16[dst + 0x46] = clamp($CraftDef1, 0, 999)
+                u16[dst + 0x48] = clamp($CraftDef2, 0, 999); u16[dst + 0x4A] = clamp($CraftDef3, 0, 999)
+                u8[dst + 0x4C] = ($CraftImm0 != 0) | (($CraftImm1 != 0) << 1) | (($CraftImm2 != 0) << 2) | (($CraftImm3 != 0) << 3) | (($CraftImm4 != 0) << 4) | (($CraftImm5 != 0) << 5) | (($CraftImm6 != 0) << 6) | (($CraftImm7 != 0) << 7)
+                u8[dst + 0x4E] = clamp($CraftArmSpec, 0, 255)
+            }
+        }
+        u16[dst + 0x54] = clamp($CraftPrice, 0, 65535)
+    
+            memcpy(exe + 0xD1BD60 + es * 0x60, dst, 96)
+            $CraftStatus = "Overwrote Equipped[" + es + "] with '" + $CraftName + "'."
+        }
+    })
+    button("Load From Bag Slot", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, same_line=true, on_click={
+        src = exe + 0xD1C740 + clamp($CraftTargetBag, 0, 99) * 0x60
+        
+        if (u8[src] == 0) {
+            $CraftStatus = "Selected slot is empty."
+        } else {
+            $CraftName = str(src, 48)
+            cat = u8[src + 0x35] & 3
+            sub = (u8[src + 0x35] >> 2) & 0x3F
+            $CraftCat = clamp(cat, 0, 2)
+            if (cat == 0) { $CraftSubWpn = clamp(sub, 0, 10) }
+            else if (cat == 1) { $CraftSubArm = clamp(sub, 0, 11) }
+            else { $CraftSubInst = clamp(sub, 0, 3) }
+            $CraftMat = clamp(u8[src + 0x36], 0, 63)
+
+            $CraftEl0 = u8[src + 0x38] & 0xF; $CraftEl1 = (u8[src + 0x38] >> 4) & 0xF
+            $CraftEl2 = u8[src + 0x39] & 0xF; $CraftEl3 = (u8[src + 0x39] >> 4) & 0xF
+            $CraftEl4 = u8[src + 0x3A] & 0xF; $CraftEl5 = (u8[src + 0x3A] >> 4) & 0xF
+            $CraftEl6 = u8[src + 0x3B] & 0xF; $CraftEl7 = (u8[src + 0x3B] >> 4) & 0xF
+
+            $CraftSt0 = u8[src + 0x3C] & 0xF; $CraftSt1 = (u8[src + 0x3C] >> 4) & 0xF
+            $CraftSt2 = u8[src + 0x3D] & 0xF; $CraftSt3 = (u8[src + 0x3D] >> 4) & 0xF
+            $CraftSt4 = u8[src + 0x3E] & 0xF; $CraftSt5 = (u8[src + 0x3E] >> 4) & 0xF
+            $CraftSt6 = u8[src + 0x3F] & 0xF; $CraftSt7 = (u8[src + 0x3F] >> 4) & 0xF
+
+            $CraftCard0 = select(u8[src + 0x40] < 69, u8[src + 0x40], -1)
+            $CraftCard1 = select(u8[src + 0x41] < 69, u8[src + 0x41], -1)
+            $CraftCard2 = select(u8[src + 0x42] < 69, u8[src + 0x42], -1)
+            $CraftCard3 = select(u8[src + 0x43] < 69, u8[src + 0x43], -1)
+
+            if (cat == 0) {
+                $CraftAp = u16[src + 0x44]
+                $CraftPlunge0 = u8[src + 0x48]; $CraftPlunge1 = u8[src + 0x49]; $CraftPlunge2 = u8[src + 0x4A]
+                $CraftProf0 = u8[src + 0x50]; $CraftProf1 = u8[src + 0x51]; $CraftProf2 = u8[src + 0x52]; $CraftProf3 = u8[src + 0x53]
+            } else if (cat == 1) {
+                $CraftDef0 = u16[src + 0x44]; $CraftDef1 = u16[src + 0x46]; $CraftDef2 = u16[src + 0x48]; $CraftDef3 = u16[src + 0x4A]
+                im = u8[src + 0x4C]
+                $CraftImm0 = (im & 1) != 0; $CraftImm1 = (im & 2) != 0; $CraftImm2 = (im & 4) != 0; $CraftImm3 = (im & 8) != 0
+                $CraftImm4 = (im & 16) != 0; $CraftImm5 = (im & 32) != 0; $CraftImm6 = (im & 64) != 0; $CraftImm7 = (im & 128) != 0
+                $CraftArmSpec = u8[src + 0x4E]
+            } else {
+                $CraftInstSpirit = u8[src + 0x44] & 7
+                $CraftInstOrbit = clamp(u8[src + 0x45], 0, 13)
+                $CraftInstPow = u8[src + 0x46]
+            }
+            $CraftPrice = u16[src + 0x54]
+            $CraftStatus = "Loaded '" + $CraftName + "' into editor."
+        }
+    
+    })
+    button("Load From Equipped Slot", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, same_line=true, on_click={
+        src = exe + 0xD1BD60 + clamp($CraftTargetEq, 0, 7) * 0x60
+        
+        if (u8[src] == 0) {
+            $CraftStatus = "Selected slot is empty."
+        } else {
+            $CraftName = str(src, 48)
+            cat = u8[src + 0x35] & 3
+            sub = (u8[src + 0x35] >> 2) & 0x3F
+            $CraftCat = clamp(cat, 0, 2)
+            if (cat == 0) { $CraftSubWpn = clamp(sub, 0, 10) }
+            else if (cat == 1) { $CraftSubArm = clamp(sub, 0, 11) }
+            else { $CraftSubInst = clamp(sub, 0, 3) }
+            $CraftMat = clamp(u8[src + 0x36], 0, 63)
+
+            $CraftEl0 = u8[src + 0x38] & 0xF; $CraftEl1 = (u8[src + 0x38] >> 4) & 0xF
+            $CraftEl2 = u8[src + 0x39] & 0xF; $CraftEl3 = (u8[src + 0x39] >> 4) & 0xF
+            $CraftEl4 = u8[src + 0x3A] & 0xF; $CraftEl5 = (u8[src + 0x3A] >> 4) & 0xF
+            $CraftEl6 = u8[src + 0x3B] & 0xF; $CraftEl7 = (u8[src + 0x3B] >> 4) & 0xF
+
+            $CraftSt0 = u8[src + 0x3C] & 0xF; $CraftSt1 = (u8[src + 0x3C] >> 4) & 0xF
+            $CraftSt2 = u8[src + 0x3D] & 0xF; $CraftSt3 = (u8[src + 0x3D] >> 4) & 0xF
+            $CraftSt4 = u8[src + 0x3E] & 0xF; $CraftSt5 = (u8[src + 0x3E] >> 4) & 0xF
+            $CraftSt6 = u8[src + 0x3F] & 0xF; $CraftSt7 = (u8[src + 0x3F] >> 4) & 0xF
+
+            $CraftCard0 = select(u8[src + 0x40] < 69, u8[src + 0x40], -1)
+            $CraftCard1 = select(u8[src + 0x41] < 69, u8[src + 0x41], -1)
+            $CraftCard2 = select(u8[src + 0x42] < 69, u8[src + 0x42], -1)
+            $CraftCard3 = select(u8[src + 0x43] < 69, u8[src + 0x43], -1)
+
+            if (cat == 0) {
+                $CraftAp = u16[src + 0x44]
+                $CraftPlunge0 = u8[src + 0x48]; $CraftPlunge1 = u8[src + 0x49]; $CraftPlunge2 = u8[src + 0x4A]
+                $CraftProf0 = u8[src + 0x50]; $CraftProf1 = u8[src + 0x51]; $CraftProf2 = u8[src + 0x52]; $CraftProf3 = u8[src + 0x53]
+            } else if (cat == 1) {
+                $CraftDef0 = u16[src + 0x44]; $CraftDef1 = u16[src + 0x46]; $CraftDef2 = u16[src + 0x48]; $CraftDef3 = u16[src + 0x4A]
+                im = u8[src + 0x4C]
+                $CraftImm0 = (im & 1) != 0; $CraftImm1 = (im & 2) != 0; $CraftImm2 = (im & 4) != 0; $CraftImm3 = (im & 8) != 0
+                $CraftImm4 = (im & 16) != 0; $CraftImm5 = (im & 32) != 0; $CraftImm6 = (im & 64) != 0; $CraftImm7 = (im & 128) != 0
+                $CraftArmSpec = u8[src + 0x4E]
+            } else {
+                $CraftInstSpirit = u8[src + 0x44] & 7
+                $CraftInstOrbit = clamp(u8[src + 0x45], 0, 13)
+                $CraftInstPow = u8[src + 0x46]
+            }
+            $CraftPrice = u16[src + 0x54]
+            $CraftStatus = "Loaded '" + $CraftName + "' into editor."
+        }
+    
+    })
+    button("Delete Bag Slot", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, on_click={
+        bs = clamp($CraftTargetBag, 0, 99)
+        u8[exe + 0xD1C740 + bs * 0x60] = 0
+        $DropBagResync = 1
+        $CraftStatus = "Cleared Bag[" + bs + "]."
+    })
+    button("Backup Gear & Bag", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, same_line=true, on_click={
+        b = buf(30, 16384)
+        memcpy(b + 0x10, exe + 0xD1BD60, 8 * 96)
+        memcpy(b + 0x310, exe + 0xD1C740, 100 * 96)
+        u8[b] = 1
+        $CraftBackupReady = 1
+        $CraftStatus = "Captured backup of 8 equipped + 100 bag slots."
+    })
+    button("Restore Backup", if=(is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0) && $CraftBackupReady == 1, on_click={
+        b = buf(30, 16384)
+        if (u8[b] != 0) {
+            memcpy(exe + 0xD1BD60, b + 0x10, 8 * 96)
+            memcpy(exe + 0xD1C740, b + 0x310, 100 * 96)
+            $DropBagResync = 1
+            $CraftStatus = "Restored equipment & bag backup."
+        }
+    })
+    label("Status: {$CraftStatus}", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+}

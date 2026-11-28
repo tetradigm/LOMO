@@ -1,0 +1,218 @@
+[Mod]
+name = "LoM - World Map Mana, Spirit Day & Town Shops"
+exe = "Legend of Mana.exe"
+enabled = true
+
+[Vars]
+$AutoMaxLands = 0
+$AutoMaxTarget = 6
+$LockManaDay = 0
+$LockedManaDay = 0
+$SelSpiritDay = 0
+$SelLandId = 0
+$LandEl0 = 0
+$LandEl1 = 0
+$LandEl2 = 0
+$LandEl3 = 0
+$LandEl4 = 0
+$LandEl5 = 0
+$LandEl6 = 0
+$LandEl7 = 0
+$WorldBackupReady = 0
+$WorldStatus = "Ready."
+
+$SelShopIdx = 0
+$SelShopLv = 4
+$ShopBackupReady = 0
+$ShopStatus = "Ready."
+
+[Tick]
+name = "WorldManaAndShopTick"
+interval_ms = 200
+code = {
+    // buf(60, 4096):
+    //   +0x00: backupReady(u8), +0x01: shopBackupReady(u8)
+    //   +0x10..0x20F: backupMana[64][8], +0x300..0x33F: backupPlaceOrder[64], +0x340..0x37F: backupPlaced[64]
+    wBuf = buf(60, 4096)
+    saveOk = is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0
+    if (!saveOk) { return_val(0) }
+
+    if ($LockManaDay == 1) {
+        d = clamp($LockedManaDay, 0, 5)
+        if (u8[exe + 0xD1B9E6] != d) {
+            u8[exe + 0xD1B9E6] = d
+        }
+    }
+
+    if ($AutoMaxLands == 1) {
+        tgt = clamp($AutoMaxTarget, 0, 7)
+        i = 0
+        while (i < 64) {
+            ent = exe + 0xD1B9F0 + i * 12
+            coord = u8[ent + 1]; order = u8[ent + 2]
+            if (coord != 0xFF && order >= 1 && ((coord >> 4) & 0xF) <= 5 && (coord & 0xF) <= 5) {
+                // Only write if not already equal to tgt
+                e = 0; need = 0
+                while (e < 8) { if (u8[ent + 4 + e] != tgt) { need = 1; e = 8 } else { e += 1 } }
+                if (need) { memset(ent + 4, tgt, 8) }
+            }
+            i += 1
+        }
+    }
+}
+
+[UI]
+tab = "World & Mana"
+widgets = {
+    header("World Map Mana & Spirit Day")
+    label("Load a save file in-game to edit World Mana & Town Shops.", if=!(is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0))
+    label("Artifacts: {u8[exe + 0xD1B9E4]} | Placed Lands: {u8[exe + 0xD1B9E5]} | Current Spirit Day: {pick(u8[exe + 0xD1B9E6], 'Salamander', 'Aura', 'Gnome', 'Jinn', 'Dryad', 'Undine')}", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+
+    combo("Spirit Day", var=$SelSpiritDay, options="0:Salamander Day,1:Aura Day,2:Gnome Day,3:Jinn Day,4:Dryad Day,5:Undine Day", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    button("Apply Spirit Day", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, same_line=true, on_click={
+        d = clamp($SelSpiritDay, 0, 5)
+        u8[exe + 0xD1B9E6] = d
+        $LockedManaDay = d
+        $WorldStatus = "Set Spirit Day."
+    })
+    checkbox("Lock Spirit Day", var=$LockManaDay, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, on_click={ $LockedManaDay = clamp($SelSpiritDay, 0, 5) })
+
+    checkbox("Auto-Max Newly Placed Lands", var=$AutoMaxLands, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    slider_int("Auto-Max Target (0..7)", var=$AutoMaxTarget, min=0, max=7, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+
+    button("Max All Placed Lands -> 6", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, same_line=true, on_click={
+        wBuf = buf(60, 4096)
+        if (u8[wBuf] == 0) {
+            bi = 0; while (bi < 64) { memcpy(wBuf + 0x10 + bi * 8, exe + 0xD1B9F0 + bi * 12 + 4, 8); bi += 1 }
+            u8[wBuf] = 1; $WorldBackupReady = 1
+        }
+        cnt = 0; i = 0
+        while (i < 64) {
+            ent = exe + 0xD1B9F0 + i * 12; c = u8[ent + 1]; o = u8[ent + 2]
+            if (c != 0xFF && o >= 1 && ((c >> 4) & 0xF) <= 5 && (c & 0xF) <= 5) { memset(ent + 4, 6, 8); cnt += 1 }
+            i += 1
+        }
+        $WorldStatus = "Set all 8 elements to 6 on " + cnt + " placed land(s)."
+    })
+    button("Max All Placed Lands -> 7", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, same_line=true, on_click={
+        wBuf = buf(60, 4096)
+        if (u8[wBuf] == 0) {
+            bi = 0; while (bi < 64) { memcpy(wBuf + 0x10 + bi * 8, exe + 0xD1B9F0 + bi * 12 + 4, 8); bi += 1 }
+            u8[wBuf] = 1; $WorldBackupReady = 1
+        }
+        cnt = 0; i = 0
+        while (i < 64) {
+            ent = exe + 0xD1B9F0 + i * 12; c = u8[ent + 1]; o = u8[ent + 2]
+            if (c != 0xFF && o >= 1 && ((c >> 4) & 0xF) <= 5 && (c & 0xF) <= 5) { memset(ent + 4, 7, 8); cnt += 1 }
+            i += 1
+        }
+        $WorldStatus = "Set all 8 elements to 7 on " + cnt + " placed land(s)."
+    })
+    button("Backup World Mana", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, same_line=true, on_click={
+        wBuf = buf(60, 4096)
+        bi = 0; while (bi < 64) { memcpy(wBuf + 0x10 + bi * 8, exe + 0xD1B9F0 + bi * 12 + 4, 8); bi += 1 }
+        u8[wBuf] = 1; $WorldBackupReady = 1
+        $WorldStatus = "Captured World Mana backup."
+    })
+    button("Restore Mana Backup", if=(is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0) && $WorldBackupReady == 1, on_click={
+        wBuf = buf(60, 4096)
+        if (u8[wBuf] != 0) {
+            bi = 0; while (bi < 64) { memcpy(exe + 0xD1B9F0 + bi * 12 + 4, wBuf + 0x10 + bi * 8, 8); bi += 1 }
+            $WorldStatus = "Restored World Mana backup."
+        }
+    })
+
+    header("Single Land Mana Editor")
+    combo("Select Land", var=$SelLandId, options="0:Home,1:Domina,2:Gato Grottoes,3:Polpota Harbor,4:Lumina,5:Geo,7:Madora Beach,8:Ulkan Mines,9:The Bone Fortress,10:Lake Kilma,11:Tower of Leires,12:The White Forest,13:Mekiv Caverns,15:Norn Peaks,16:The Underworld,17:Duma Desert,18:Luon Highway,19:Junkyard,21:Jungle,23:The Flames,24:Lucemia,25:Bejeweled City,26:Fieg Snowfields,27:SS Buccaneer,30:The Mindas Ruins,31:Tree of Mana,32:The Orchards", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    label("Live Mana (Wsp/Shd/Dry/Aur/Sal/Gnm/Jin/Und): {u8[exe+0xD1B9F0+$SelLandId*12+4]}/{u8[exe+0xD1B9F0+$SelLandId*12+5]}/{u8[exe+0xD1B9F0+$SelLandId*12+6]}/{u8[exe+0xD1B9F0+$SelLandId*12+7]}/{u8[exe+0xD1B9F0+$SelLandId*12+8]}/{u8[exe+0xD1B9F0+$SelLandId*12+9]}/{u8[exe+0xD1B9F0+$SelLandId*12+10]}/{u8[exe+0xD1B9F0+$SelLandId*12+11]}", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    slider_int("Wisp", var=$LandEl0, min=0, max=7, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    slider_int("Shade", var=$LandEl1, min=0, max=7, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    slider_int("Dryad", var=$LandEl2, min=0, max=7, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    slider_int("Aura", var=$LandEl3, min=0, max=7, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    slider_int("Salamander", var=$LandEl4, min=0, max=7, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    slider_int("Gnome", var=$LandEl5, min=0, max=7, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    slider_int("Jinn", var=$LandEl6, min=0, max=7, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    slider_int("Undine", var=$LandEl7, min=0, max=7, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    button("Load Land Mana", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, same_line=true, on_click={
+        m = exe + 0xD1B9F0 + clamp($SelLandId, 0, 63) * 12 + 4
+        $LandEl0 = u8[m+0]; $LandEl1 = u8[m+1]; $LandEl2 = u8[m+2]; $LandEl3 = u8[m+3]
+        $LandEl4 = u8[m+4]; $LandEl5 = u8[m+5]; $LandEl6 = u8[m+6]; $LandEl7 = u8[m+7]
+        $WorldStatus = "Loaded Land elements."
+    })
+    button("Apply Land Mana", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, on_click={
+        m = exe + 0xD1B9F0 + clamp($SelLandId, 0, 63) * 12 + 4
+        u8[m+0]=clamp($LandEl0,0,7); u8[m+1]=clamp($LandEl1,0,7); u8[m+2]=clamp($LandEl2,0,7); u8[m+3]=clamp($LandEl3,0,7)
+        u8[m+4]=clamp($LandEl4,0,7); u8[m+5]=clamp($LandEl5,0,7); u8[m+6]=clamp($LandEl6,0,7); u8[m+7]=clamp($LandEl7,0,7)
+        $WorldStatus = "Applied Land elements."
+    })
+    label("World Status: {$WorldStatus}", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+
+    header("Town Shop Level / Rank Control")
+    combo("Select Shop Town", var=$SelShopIdx, options="0:Domina (Max Lv 4),1:Lumina (Max Lv 6),2:Polpota Harbor (Max Lv 6),3:Geo (Max Lv 6),4:Gato Grottoes (Max Lv 6),5:Ulkan Mines (Max Lv 6),6:The Bone Fortress (Max Lv 6),7:Bejeweled City (Max Lv 6)", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    slider_int("Target Shop Level (1..6)", var=$SelShopLv, min=1, max=6, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    button("Apply Shop Level", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, same_line=true, on_click={
+        wBuf = buf(60, 4096)
+        write_hex(wBuf + 0x400, "01 04 03 05 02 08 09 19")
+        write_hex(wBuf + 0x410, "04 06 06 06 06 06 06 06")
+        write_hex(wBuf + 0x420, "05 0D 14 1C 05 0B 0F 13 18 1E")
+        if (u8[wBuf + 1] == 0) {
+            bi = 0; while (bi < 64) { u8[wBuf + 0x300 + bi] = u8[exe + 0xD1B9F0 + bi * 12 + 2]; bi += 1 }
+            u8[wBuf + 1] = 1; $ShopBackupReady = 1
+        }
+        si = clamp($SelShopIdx, 0, 7)
+        lid = u8[wBuf + 0x400 + si]
+        mx = u8[wBuf + 0x410 + si]
+        ent = exe + 0xD1B9F0 + lid * 12
+        coord = u8[ent + 1]; order = u8[ent + 2]
+        if (coord == 0xFF || order < 1) {
+            $ShopStatus = "Selected town is not placed on the World Map yet."
+        } else {
+            hc = u8[exe + 0xD1B9F1]
+            dist = select(hc != 0xFF && u8[exe + 0xD1B9F2] >= 1, abs(((coord >> 4) & 0xF) - ((hc >> 4) & 0xF)) + abs((coord & 0xF) - (hc & 0xF)), 0)
+            lv = clamp($SelShopLv, 1, mx)
+            tgtLL = select(mx == 4, u8[wBuf + 0x420 + lv - 1], u8[wBuf + 0x424 + lv - 1])
+            newOrd = clamp(tgtLL - dist, 1, 63)
+            u8[ent + 2] = newOrd
+            $ShopStatus = "Set Shop Town #" + si + " -> Level " + lv + " (placeOrder=" + newOrd + ", dist=" + dist + ")."
+            log("[ShopLevel] {$ShopStatus}")
+        }
+    })
+    button("Max All Placed Shops", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, same_line=true, on_click={
+        wBuf = buf(60, 4096)
+        write_hex(wBuf + 0x400, "01 04 03 05 02 08 09 19")
+        write_hex(wBuf + 0x410, "04 06 06 06 06 06 06 06")
+        write_hex(wBuf + 0x420, "05 0D 14 1C 05 0B 0F 13 18 1E")
+        if (u8[wBuf + 1] == 0) {
+            bi = 0; while (bi < 64) { u8[wBuf + 0x300 + bi] = u8[exe + 0xD1B9F0 + bi * 12 + 2]; bi += 1 }
+            u8[wBuf + 1] = 1; $ShopBackupReady = 1
+        }
+        hc = u8[exe + 0xD1B9F1]; hasH = (hc != 0xFF && u8[exe + 0xD1B9F2] >= 1)
+        si = 0; cnt = 0
+        while (si < 8) {
+            lid = u8[wBuf + 0x400 + si]; mx = u8[wBuf + 0x410 + si]
+            ent = exe + 0xD1B9F0 + lid * 12; coord = u8[ent + 1]
+            if (coord != 0xFF && u8[ent + 2] >= 1) {
+                dist = select(hasH, abs(((coord >> 4) & 0xF) - ((hc >> 4) & 0xF)) + abs((coord & 0xF) - (hc & 0xF)), 0)
+                tgtLL = select(mx == 4, u8[wBuf + 0x423], u8[wBuf + 0x429])
+                u8[ent + 2] = clamp(tgtLL - dist, 1, 63)
+                cnt += 1
+            }
+            si += 1
+        }
+        $ShopStatus = "Maxed " + cnt + " placed shop land(s)."
+    })
+    button("Restore Original Shop Orders", if=(is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0) && $ShopBackupReady == 1, on_click={
+        wBuf = buf(60, 4096)
+        if (u8[wBuf + 1] != 0) {
+            bi = 0; while (bi < 64) {
+                ent = exe + 0xD1B9F0 + bi * 12
+                if (u8[ent + 1] != 0xFF && u8[ent + 2] >= 1 && u8[wBuf + 0x300 + bi] >= 1) {
+                    u8[ent + 2] = u8[wBuf + 0x300 + bi]
+                }
+                bi += 1
+            }
+            $ShopStatus = "Restored original placeOrders."
+        }
+    })
+    label("Shop Status: {$ShopStatus}", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+}

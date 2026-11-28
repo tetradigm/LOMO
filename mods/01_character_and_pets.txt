@@ -1,0 +1,301 @@
+[Mod]
+name = "LoM - Character Stats, Pet Growth & EXP Share"
+exe = "Legend of Mana.exe"
+enabled = true
+
+[Vars]
+$PsSt0 = 10
+$PsSt1 = 10
+$PsSt2 = 10
+$PsSt3 = 10
+$PsSt4 = 10
+$PsSt5 = 10
+$PsSt6 = 10
+$PsSt7 = 10
+$PsInitDone = 0
+$PsBackupReady = 0
+$PsStatus = "Click Load Live Stats to edit."
+
+$PetGrowthEnable = 1
+$PetGrowthFourths = 5
+$PetBackupReady = 0
+$PetEventMsg = "No pet level-ups recorded yet."
+
+$ExpShareEnable = 1
+$ExpShareStatus = "Waiting for save data..."
+
+[Tick]
+name = "CharacterPetsExpShareTick"
+interval_ms = 120
+code = {
+    pBase = exe + 0xD1BCF0
+    saveOk = is_readable(pBase, 0x370) && u8[pBase] != 0 && u8[pBase + 0x40] >= 1 && u8[pBase + 0x40] <= 99 && u16[pBase + 0x44] > 0
+
+    // Auto-seed stat sliders once when save loads
+    if (saveOk && $PsInitDone == 0) {
+        $PsSt0 = clamp(u16[pBase + 0x50] & 0x1FF, 0, 399) / 4
+        $PsSt1 = clamp(u16[pBase + 0x52] & 0x1FF, 0, 399) / 4
+        $PsSt2 = clamp(u16[pBase + 0x54] & 0x1FF, 0, 399) / 4
+        $PsSt3 = clamp(u16[pBase + 0x56] & 0x1FF, 0, 399) / 4
+        $PsSt4 = clamp(u16[pBase + 0x58] & 0x1FF, 0, 399) / 4
+        $PsSt5 = clamp(u16[pBase + 0x5A] & 0x1FF, 0, 399) / 4
+        $PsSt6 = clamp(u16[pBase + 0x5C] & 0x1FF, 0, 399) / 4
+        $PsSt7 = clamp(u16[pBase + 0x5E] & 0x1FF, 0, 399) / 4
+        $PsInitDone = 1
+    }
+    if (!saveOk) {
+        $PsInitDone = 0
+    }
+
+    // Pet Growth Monitor (Slot 0 = Party Pet at 0xD1C3D0; Slots 1..5 = Corral 0xD1F7B4 + i*0x80)
+    // Layout in buf(11, 4096):
+    //   +0x0000: 6 baselines x 0x80 (tracked u8 @0, lv u8 @1, rawStats u16[8] @0x10, name[48] @0x20)
+    //   +0x0400: backupReady u8, +0x410: backupOccupied u8[6], +0x420: backupStats u16[6][8]
+    pBuf = buf(11, 4096)
+    if (!saveOk) {
+        memset(pBuf, 0, 0x300)
+    } else {
+        i = 0
+        while (i < 6) {
+            baseEntry = pBuf + i * 0x80
+            isParty = (i == 0)
+            sAddr = select(isParty, exe + 0xD1C3D0, exe + 0xD1F7B4 + (i - 1) * 0x80)
+            curLv = select(isParty, u8[sAddr + 0x40], u8[sAddr + 0x38])
+            occ = u8[sAddr] != 0 && curLv >= 1 && curLv <= 99 && (isParty || u8[sAddr + 0x37] != 0xB1)
+            if (!occ) {
+                memset(baseEntry, 0, 0x80)
+            } else {
+                tracked = u8[baseEntry]
+                prevLv = u8[baseEntry + 1]
+                statsOff = select(isParty, 0x50, 0x48)
+                samePet = (tracked != 0) && (memcmp(baseEntry + 0x20, sAddr, 48) == 0)
+                if (!samePet || curLv < prevLv || (curLv - prevLv) > 10) {
+                    u8[baseEntry] = 1
+                    u8[baseEntry + 1] = curLv
+                    memcpy(baseEntry + 0x10, sAddr + statsOff, 16)
+                    memcpy(baseEntry + 0x20, sAddr, 48)
+                } else if (curLv == prevLv) {
+                    memcpy(baseEntry + 0x10, sAddr + statsOff, 16)
+                } else if ($PetGrowthEnable == 1) {
+                    deltaLv = curLv - prevLv
+                    if (u8[pBuf + 0x400] == 0) {
+                        // Auto-capture backup across all 6 slots on first growth intervention
+                        bi = 0
+                        while (bi < 6) {
+                            bs = select(bi == 0, exe + 0xD1C3D0, exe + 0xD1F7B4 + (bi - 1) * 0x80)
+                            blv = select(bi == 0, u8[bs + 0x40], u8[bs + 0x38])
+                            bocc = u8[bs] != 0 && blv >= 1 && blv <= 99 && (bi == 0 || u8[bs + 0x37] != 0xB1)
+                            u8[pBuf + 0x410 + bi] = bocc
+                            boff = select(bi == 0, 0x50, 0x48)
+                            memcpy(pBuf + 0x420 + bi * 16, bs + boff, 16)
+                            bi += 1
+                        }
+                        u8[pBuf + 0x400] = 1
+                        $PetBackupReady = 1
+                    }
+                    fourth = clamp($PetGrowthFourths, 1, 12)
+                    st = 0
+                    while (st < 8) {
+                        pr = u16[baseEntry + 0x10 + st * 2]
+                        pbx4 = pr & 0x1FF
+                        peff = (pr >> 9) & 0x7F
+                        effDelta = peff - (pbx4 >> 2)
+                        nbx4 = min(396, pbx4 + fourth * deltaLv)
+                        neff = clamp((nbx4 >> 2) + effDelta, 0, 99)
+                        packed = ((neff & 0x7F) << 9) | (nbx4 & 0x1FF)
+                        u16[sAddr + statsOff + st * 2] = packed
+                        u16[baseEntry + 0x10 + st * 2] = packed
+                        st += 1
+                    }
+                    u8[baseEntry + 1] = curLv
+                    memcpy(baseEntry + 0x20, sAddr, 48)
+                    sLbl = pick(i, "Active Party", "Corral #1", "Corral #2", "Corral #3", "Corral #4", "Corral #5")
+                    $PetEventMsg = sLbl + " '" + str(sAddr, 48) + "' Lv " + prevLv + "->" + curLv + " (+" + fourth + "/4 applied)"
+                    log("[PetGrowth] {$PetEventMsg}")
+                } else {
+                    u8[baseEntry + 1] = curLv
+                    memcpy(baseEntry + 0x10, sAddr + statsOff, 16)
+                }
+            }
+            i += 1
+        }
+    }
+
+    // Fertility Goddess EXP Share (+0x4E = 0x03 on first occupied Armor)
+    // buf(12, 512): +0x00 patchedSlot(i32, -1=none), +0x04 origByte(u8), +0x10 patchedName[48], +0x50 playerName[48]
+    eBuf = buf(12, 512)
+    if (!saveOk) {
+        i32[eBuf] = -1
+        memset(eBuf + 0x10, 0, 80)
+        $ExpShareStatus = "Waiting for loaded save..."
+    } else {
+        if (u8[eBuf + 0x50] != 0 && memcmp(eBuf + 0x50, pBase, 48) != 0) {
+            i32[eBuf] = -1
+        }
+        memcpy(eBuf + 0x50, pBase, 48)
+
+        a0 = exe + 0xD1BDC0
+        a1 = exe + 0xD1BE20
+        a2 = exe + 0xD1BE80
+        curPatched = i32[eBuf]
+        if (curPatched >= 0 && curPatched <= 2) {
+            pa = exe + 0xD1BDC0 + curPatched * 0x60
+            if (u8[pa] == 0 || memcmp(pa, eBuf + 0x10, 48) != 0) {
+                i32[eBuf] = -1
+                curPatched = -1
+            }
+        }
+
+        if ($ExpShareEnable == 0) {
+            if (curPatched >= 0 && curPatched <= 2) {
+                pa = exe + 0xD1BDC0 + curPatched * 0x60
+                if (u8[pa] != 0 && u8[pa + 0x4E] == 0x03) {
+                    u8[pa + 0x4E] = u8[eBuf + 0x04]
+                    log("[ExpShare] Restored Armor #{curPatched + 1} +0x4E -> {u8[eBuf + 0x04]:x}")
+                }
+                i32[eBuf] = -1
+            }
+        } else {
+            hasNat = (u8[a0] != 0 && u8[a0 + 0x4E] == 0x03) || (u8[a1] != 0 && u8[a1 + 0x4E] == 0x03) || (u8[a2] != 0 && u8[a2 + 0x4E] == 0x03)
+            if (!hasNat) {
+                targetIdx = -1
+                if (u8[a0] != 0) { targetIdx = 0 }
+                else if (u8[a1] != 0) { targetIdx = 1 }
+                else if (u8[a2] != 0) { targetIdx = 2 }
+                if (targetIdx >= 0) {
+                    ta = exe + 0xD1BDC0 + targetIdx * 0x60
+                    u8[eBuf + 0x04] = u8[ta + 0x4E]
+                    u8[ta + 0x4E] = 0x03
+                    memcpy(eBuf + 0x10, ta, 48)
+                    i32[eBuf] = targetIdx
+                    log("[ExpShare] Applied Fertility Goddess (+0x4E=0x03) to Armor #{targetIdx + 1} '{str(ta, 48)}'")
+                }
+            }
+        }
+
+        activeSlot = select(u8[a0] != 0 && u8[a0 + 0x4E] == 0x03, 0, select(u8[a1] != 0 && u8[a1 + 0x4E] == 0x03, 1, select(u8[a2] != 0 && u8[a2 + 0x4E] == 0x03, 2, -1)))
+        if (activeSlot >= 0) {
+            sa = exe + 0xD1BDC0 + activeSlot * 0x60
+            $ExpShareStatus = "Active on Armor #" + (activeSlot + 1) + " '" + str(sa, 48) + "' (+0x4E=0x03)"
+        } else {
+            $ExpShareStatus = "Inactive (equip any Armor to enable EXP Share)"
+        }
+    }
+}
+
+[UI]
+tab = "Character & Pets"
+widgets = {
+    header("Player Stats (Load a Save to Edit)")
+    label("Load a save file in-game to inspect and edit character stats.", if=!(is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0))
+    label("Character: {str(exe + 0xD1BCF0, 48)} | Lv {u8[exe + 0xD1BD30]} | EXP {u8[exe+0xD1BD31] | (u8[exe+0xD1BD32]<<8) | (u8[exe+0xD1BD33]<<16)} | HP {u16[exe + 0xD1BD34]}", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    label("Weapon: {str(exe + 0xD1BD60, 48)} (AP {u16[exe + 0xD1BDA4]})", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    label("Live Stats -> PWR:{(u16[exe+0xD1BD40]>>9)&0x7F} SKL:{(u16[exe+0xD1BD42]>>9)&0x7F} DEF:{(u16[exe+0xD1BD44]>>9)&0x7F} MAG:{(u16[exe+0xD1BD46]>>9)&0x7F} HP:{(u16[exe+0xD1BD48]>>9)&0x7F} SPR:{(u16[exe+0xD1BD4A]>>9)&0x7F} CHM:{(u16[exe+0xD1BD4C]>>9)&0x7F} LCK:{(u16[exe+0xD1BD4E]>>9)&0x7F}", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+
+    slider_int("Power", var=$PsSt0, min=1, max=99, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    slider_int("Skill", var=$PsSt1, min=1, max=99, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    slider_int("Defense", var=$PsSt2, min=1, max=99, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    slider_int("Magic", var=$PsSt3, min=1, max=99, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    slider_int("HP / CON", var=$PsSt4, min=1, max=99, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    slider_int("Spirit", var=$PsSt5, min=1, max=99, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    slider_int("Charm", var=$PsSt6, min=1, max=99, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    slider_int("Luck", var=$PsSt7, min=1, max=99, if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+
+    button("Load Live Stats", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, same_line=true, on_click={
+        p = exe + 0xD1BCF0
+        $PsSt0 = clamp(u16[p + 0x50] & 0x1FF, 0, 399) / 4
+        $PsSt1 = clamp(u16[p + 0x52] & 0x1FF, 0, 399) / 4
+        $PsSt2 = clamp(u16[p + 0x54] & 0x1FF, 0, 399) / 4
+        $PsSt3 = clamp(u16[p + 0x56] & 0x1FF, 0, 399) / 4
+        $PsSt4 = clamp(u16[p + 0x58] & 0x1FF, 0, 399) / 4
+        $PsSt5 = clamp(u16[p + 0x5A] & 0x1FF, 0, 399) / 4
+        $PsSt6 = clamp(u16[p + 0x5C] & 0x1FF, 0, 399) / 4
+        $PsSt7 = clamp(u16[p + 0x5E] & 0x1FF, 0, 399) / 4
+        $PsStatus = "Loaded live stats into sliders."
+    })
+    button("Apply Sliders", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, same_line=true, on_click={
+        p = exe + 0xD1BCF0
+        b = buf(10, 256)
+        if (u8[b] == 0) { memcpy(b + 16, p + 0x50, 16); u8[b] = 1; $PsBackupReady = 1 }
+        u16[p + 0x50] = ((clamp($PsSt0, 0, 99) & 0x7F) << 9) | ((clamp($PsSt0, 0, 99) * 4) & 0x1FF)
+        u16[p + 0x52] = ((clamp($PsSt1, 0, 99) & 0x7F) << 9) | ((clamp($PsSt1, 0, 99) * 4) & 0x1FF)
+        u16[p + 0x54] = ((clamp($PsSt2, 0, 99) & 0x7F) << 9) | ((clamp($PsSt2, 0, 99) * 4) & 0x1FF)
+        u16[p + 0x56] = ((clamp($PsSt3, 0, 99) & 0x7F) << 9) | ((clamp($PsSt3, 0, 99) * 4) & 0x1FF)
+        u16[p + 0x58] = ((clamp($PsSt4, 0, 99) & 0x7F) << 9) | ((clamp($PsSt4, 0, 99) * 4) & 0x1FF)
+        u16[p + 0x5A] = ((clamp($PsSt5, 0, 99) & 0x7F) << 9) | ((clamp($PsSt5, 0, 99) * 4) & 0x1FF)
+        u16[p + 0x5C] = ((clamp($PsSt6, 0, 99) & 0x7F) << 9) | ((clamp($PsSt6, 0, 99) * 4) & 0x1FF)
+        u16[p + 0x5E] = ((clamp($PsSt7, 0, 99) & 0x7F) << 9) | ((clamp($PsSt7, 0, 99) * 4) & 0x1FF)
+        $PsStatus = "Applied stats to character."
+    })
+    button("Set All 99", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, on_click={
+        p = exe + 0xD1BCF0
+        b = buf(10, 256)
+        if (u8[b] == 0) { memcpy(b + 16, p + 0x50, 16); u8[b] = 1; $PsBackupReady = 1 }
+        $PsSt0 = 99; $PsSt1 = 99; $PsSt2 = 99; $PsSt3 = 99; $PsSt4 = 99; $PsSt5 = 99; $PsSt6 = 99; $PsSt7 = 99
+        i = 0
+        while (i < 8) {
+            u16[p + 0x50 + i * 2] = (99 << 9) | (99 * 4)
+            i += 1
+        }
+        $PsStatus = "Set all 8 stats to 99."
+    })
+    button("Backup Stats", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, same_line=true, on_click={
+        b = buf(10, 256)
+        memcpy(b + 16, exe + 0xD1BD40, 16)
+        u8[b] = 1
+        $PsBackupReady = 1
+        $PsStatus = "Captured 16B player stat backup."
+    })
+    button("Restore Backup", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0 && $PsBackupReady == 1, on_click={
+        b = buf(10, 256)
+        if (u8[b] != 0) {
+            memcpy(exe + 0xD1BD40, b + 16, 16)
+            $PsStatus = "Restored original player stats."
+        }
+    })
+    label("Status: {$PsStatus}", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+
+    header("Pet Stat Growth Override")
+    checkbox("Enable Pet Level-Up Stat Growth Override", var=$PetGrowthEnable)
+    slider_int("Growth Per Level (in 1/4ths)", var=$PetGrowthFourths, min=1, max=12)
+    label("Last Event: {$PetEventMsg}")
+    label("Active Pet (Slot 2): {select(u8[exe+0xD1C3D0] != 0 && u8[exe+0xD1C410] >= 1 && u8[exe+0xD1C410] <= 99, str(exe+0xD1C3D0, 48) + ' (Lv ' + u8[exe+0xD1C410] + ')', '(Empty)')}", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    label("Corral #1: {select(u8[exe+0xD1F7B4] != 0 && u8[exe+0xD1F7EB] != 0xB1, str(exe+0xD1F7B4, 48) + ' (Lv ' + u8[exe+0xD1F7EC] + ')', '(Empty)')} | #2: {select(u8[exe+0xD1F834] != 0 && u8[exe+0xD1F86B] != 0xB1, str(exe+0xD1F834, 48) + ' (Lv ' + u8[exe+0xD1F86C] + ')', '(Empty)')}", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    label("Corral #3: {select(u8[exe+0xD1F8B4] != 0 && u8[exe+0xD1F8EB] != 0xB1, str(exe+0xD1F8B4, 48) + ' (Lv ' + u8[exe+0xD1F8EC] + ')', '(Empty)')} | #4: {select(u8[exe+0xD1F934] != 0 && u8[exe+0xD1F96B] != 0xB1, str(exe+0xD1F934, 48) + ' (Lv ' + u8[exe+0xD1F96C] + ')', '(Empty)')} | #5: {select(u8[exe+0xD1F9B4] != 0 && u8[exe+0xD1F9EB] != 0xB1, str(exe+0xD1F9B4, 48) + ' (Lv ' + u8[exe+0xD1F9EC] + ')', '(Empty)')}", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+    button("Backup All Pet Stats", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0, same_line=true, on_click={
+        pBuf = buf(11, 4096)
+        bi = 0
+        while (bi < 6) {
+            bs = select(bi == 0, exe + 0xD1C3D0, exe + 0xD1F7B4 + (bi - 1) * 0x80)
+            blv = select(bi == 0, u8[bs + 0x40], u8[bs + 0x38])
+            bocc = u8[bs] != 0 && blv >= 1 && blv <= 99 && (bi == 0 || u8[bs + 0x37] != 0xB1)
+            u8[pBuf + 0x410 + bi] = bocc
+            boff = select(bi == 0, 0x50, 0x48)
+            memcpy(pBuf + 0x420 + bi * 16, bs + boff, 16)
+            bi += 1
+        }
+        u8[pBuf + 0x400] = 1
+        $PetBackupReady = 1
+        $PetEventMsg = "Captured backup across all 6 pet slots."
+    })
+    button("Restore Pet Stats Backup", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0 && $PetBackupReady == 1, on_click={
+        pBuf = buf(11, 4096)
+        if (u8[pBuf + 0x400] != 0) {
+            bi = 0
+            while (bi < 6) {
+                if (u8[pBuf + 0x410 + bi] != 0) {
+                    bs = select(bi == 0, exe + 0xD1C3D0, exe + 0xD1F7B4 + (bi - 1) * 0x80)
+                    boff = select(bi == 0, 0x50, 0x48)
+                    memcpy(bs + boff, pBuf + 0x420 + bi * 16, 16)
+                }
+                bi += 1
+            }
+            $PetEventMsg = "Restored pet stats backup."
+        }
+    })
+
+    header("Fertility Goddess Party EXP Share")
+    checkbox("Force Fertility Goddess Effect (+0x4E = 0x03)", var=$ExpShareEnable)
+    label("EXP Share: {$ExpShareStatus}")
+    label("Slot 0 (Player): {str(exe+0xD1BCF0, 48)} Lv {u8[exe+0xD1BD30]} | Slot 1: {select(u8[exe+0xD1C060] != 0 && u8[exe+0xD1C098] != 0x7F, str(exe+0xD1C060, 48) + ' Lv ' + u8[exe+0xD1C0A0], '(Empty)')} | Slot 2: {select(u8[exe+0xD1C3D0] != 0 && u8[exe+0xD1C408] != 0x7F, str(exe+0xD1C3D0, 48) + ' Lv ' + u8[exe+0xD1C410], '(Empty)')}", if=is_readable(exe + 0xD1BCF0, 0x370) && u8[exe + 0xD1BCF0] != 0 && u8[exe + 0xD1BD30] >= 1 && u8[exe + 0xD1BD30] <= 99 && u16[exe + 0xD1BD34] > 0)
+}
